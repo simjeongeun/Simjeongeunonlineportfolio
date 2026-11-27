@@ -155,7 +155,7 @@ export function MainPortfolio() {
               layout={false}
               defaultValue="© 2026 Sim Jeong Eun. All rights reserved."
               as="p"
-              className="text-[#999999] text-center block"
+              className="text-[#767676] text-center block"
               style={{
                 fontFamily: "Inter, 'Pretendard Variable', Pretendard, sans-serif",
                 fontWeight: 300,

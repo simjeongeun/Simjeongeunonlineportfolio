@@ -86,7 +86,7 @@ export function WorkSection() {
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.8 }}
-        className="mx-auto mb-10 max-w-6xl lg:mb-14"
+        className="mx-auto mb-10 max-w-4xl lg:mb-14"
       >
         <EditableText
           contentKey="section.work.heading"
@@ -98,7 +98,7 @@ export function WorkSection() {
       </motion.div>
 
       <motion.div
-        className="mx-auto max-w-6xl"
+        className="mx-auto max-w-4xl"
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.8, delay: 0.2 }}
@@ -173,7 +173,7 @@ function ProjectRowContainer({
     <motion.div
       ref={setNodeRef}
       style={sortableStyle}
-      className="group relative border-b border-[#EEEEEE] py-6 md:py-8 px-2 md:px-6 transition-all duration-300 hover:bg-[#F9F9F9]"
+      className="group relative border-b border-[#E5E5E5] py-6 md:py-8 px-2 md:px-4 transition-all duration-300 hover:bg-[#F9F9F9]"
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.6, delay }}
