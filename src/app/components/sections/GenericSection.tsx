@@ -2,6 +2,7 @@ import { motion } from 'motion/react';
 import { EditableText } from '../admin/EditableText';
 import { EditableImage } from '../admin/EditableImage';
 import type { NavItem } from '../../lib/nav';
+import { FONT, sectionTitle } from '../../lib/type';
 
 export function GenericSection({ item }: { item: NavItem }) {
   return (
@@ -22,12 +23,7 @@ export function GenericSection({ item }: { item: NavItem }) {
             defaultValue={item.label}
             as="h2"
             className="text-[#1A1A1A] block"
-            style={{
-              fontFamily: 'Inter, Pretendard, sans-serif',
-              fontWeight: 300,
-              fontSize: '48px',
-              letterSpacing: '0.1em',
-            }}
+            style={sectionTitle}
           />
         </motion.div>
 
@@ -40,14 +36,15 @@ export function GenericSection({ item }: { item: NavItem }) {
         >
           <EditableText
             contentKey={`section.${item.id}.body`}
-            defaultValue={`${item.label} 섹션의 내용을 이곳에 작성하세요.`}
+            defaultValue=""
+            placeholder={`${item.label} 섹션의 내용을 입력하세요`}
             as="div"
             multiline
             className="text-[#1A1A1A] leading-relaxed"
             style={{
-              fontFamily: 'Inter, Pretendard, sans-serif',
-              fontWeight: 300,
-              fontSize: '18px',
+              fontFamily: FONT,
+              fontWeight: 400,
+              fontSize: '16px',
               lineHeight: '1.8',
               letterSpacing: '0.01em',
               whiteSpace: 'pre-line',

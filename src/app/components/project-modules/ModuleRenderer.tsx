@@ -1,600 +1,421 @@
+import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
+import { Rows3 } from 'lucide-react';
 import { EditableText } from '../admin/EditableText';
 import { EditableImage } from '../admin/EditableImage';
-import type { ProjectModule } from '../../lib/project-modules';
+import { ImageGroup } from '../admin/ImageGroup';
+import { LayoutButton, MoveButtons, useItemOrder, useLayoutFlag } from '../admin/ordering';
+import type { ModuleType, ProjectModule } from '../../lib/project-modules';
+import * as type from '../../lib/type';
 
 type ModuleRendererProps = {
   projectId: string;
   module: ProjectModule;
 };
 
-export function ModuleRenderer({ projectId, module }: ModuleRendererProps) {
-  const k = (suffix: string) => `projects.${projectId}.modules.${module.id}.${suffix}`;
-  const folder = `portfolio/${projectId}/modules/${module.id}`;
+function Reveal({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <motion.div
+      className={className}
+      initial={{ opacity: 0, y: 16 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true }}
+      transition={{ duration: 0.6 }}
+    >
+      {children}
+    </motion.div>
+  );
+}
 
-  switch (module.type) {
-    case 'heading':
-      return (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6 }}
+const GRID: Record<number, string> = {
+  2: 'grid grid-cols-1 md:grid-cols-2 gap-8',
+  3: 'grid grid-cols-1 md:grid-cols-3 gap-8',
+};
+
+/** Cards numbered 1..count that can be swapped around. */
+function Cards({
+  base,
+  count,
+  className,
+  render,
+}: {
+  base: string;
+  count: number;
+  className: string;
+  render: (n: string) => ReactNode;
+}) {
+  const ids = Array.from({ length: count }, (_, i) => String(i + 1));
+  const { order, move } = useItemOrder(`${base}.order`, ids);
+  return (
+    <ImageGroup groupKey={base}>
+      <Reveal className={className}>
+        {order.map((n, i) => (
+          <div key={n} className="flex min-w-0 flex-col">
+            <MoveButtons index={i} total={order.length} onMove={(d) => move(n, d)} />
+            {render(n)}
+          </div>
+        ))}
+      </Reveal>
+    </ImageGroup>
+  );
+}
+
+function NumberedList({ base, k }: { base: string; k: (s: string) => string }) {
+  const { order, move } = useItemOrder(`${base}.order`, ['1', '2', '3']);
+  return (
+    <div className="flex w-full flex-col divide-y divide-[#E0E0E0]">
+      {order.map((n, i) => (
+        <div key={n} className="py-6 first:pt-0 last:pb-0">
+          <MoveButtons index={i} total={order.length} onMove={(d) => move(n, d)} />
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[120px_1fr] sm:gap-4">
+            <div className="flex flex-col justify-center">
+              <EditableText
+                contentKey={k(`number-${n}`)}
+                defaultValue={`0${n}`}
+                as="span"
+                className="mb-1 block text-[#1F7A85]"
+                style={type.eyebrow}
+              />
+              <EditableText
+                contentKey={k(`label-${n}`)}
+                defaultValue=""
+                placeholder="항목 이름"
+                as="h3"
+                className="text-[#1A1A1A]"
+                style={type.itemTitle}
+              />
+            </div>
+            <div className="flex items-center">
+              <EditableText
+                contentKey={k(`desc-${n}`)}
+                defaultValue=""
+                placeholder="설명을 입력하세요"
+                as="p"
+                multiline
+                className="w-full text-[#4A4A4A]"
+                style={type.bodySmall}
+              />
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function TargetDiagram({ base, k, folder }: ModuleParts) {
+  const layout = useLayoutFlag(k('layout'), 'stack');
+  const side = layout.value === 'side';
+  return (
+    <Reveal>
+      <div className="mb-4 flex justify-end">
+        <LayoutButton icon={Rows3} onClick={() => layout.set(side ? 'stack' : 'side')}>
+          {side ? '이미지를 위로' : '이미지를 왼쪽으로'}
+        </LayoutButton>
+      </div>
+      <div
+        className={
+          side
+            ? 'grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-0'
+            : 'flex flex-col gap-8'
+        }
+      >
+        <div
+          className={`flex items-center justify-center ${
+            side ? 'md:border-r md:border-[#E0E0E0] md:pr-8' : ''
+          }`}
         >
+          <div className="w-full">
+            <EditableImage
+              contentKey={k('image')}
+              defaultSrc=""
+              className={`mx-auto w-full object-contain ${side ? 'max-w-[280px]' : 'max-w-[360px]'}`}
+              folder={folder}
+            />
+          </div>
+        </div>
+        <div className={side ? 'md:pl-8' : ''}>
+          <NumberedList base={base} k={k} />
+        </div>
+      </div>
+    </Reveal>
+  );
+}
+
+function TextImageSplit({ k, folder }: ModuleParts) {
+  const flip = useLayoutFlag(k('flip'), 'off');
+  const flipped = flip.value === 'on';
+  return (
+    <Reveal>
+      <div className="mb-4 flex justify-end">
+        <LayoutButton onClick={() => flip.set(flipped ? 'off' : 'on')}>좌우 바꾸기</LayoutButton>
+      </div>
+      <div className="grid grid-cols-1 items-center gap-10 md:grid-cols-2 md:gap-16">
+        <div className={`flex min-w-0 flex-col ${flipped ? 'md:order-2' : ''}`}>
           <EditableText
             contentKey={k('title')}
-            defaultValue="새 섹션 제목"
-            as="h2"
-            className="text-[#1A1A1A] mb-6 block"
-            style={{
-              fontFamily: 'Inter, Pretendard, sans-serif',
-              fontWeight: 600,
-              fontSize: '13px',
-              letterSpacing: '0.15em',
-              textTransform: 'uppercase',
-            }}
+            defaultValue=""
+            placeholder="소제목"
+            as="h3"
+            className="mb-4 text-[#1A1A1A]"
+            style={type.subTitle}
           />
-          <div className="w-full h-px bg-[#E0E0E0] mb-8" />
-        </motion.div>
+          <EditableText
+            contentKey={k('body')}
+            defaultValue=""
+            placeholder="설명을 입력하세요"
+            as="div"
+            multiline
+            className="text-[#4A4A4A]"
+            style={type.body}
+          />
+        </div>
+        <div className="min-w-0">
+          <EditableImage
+            contentKey={k('image')}
+            defaultSrc=""
+            className="aspect-[4/3] w-full object-cover"
+            folder={folder}
+            sizes="(max-width: 768px) 100vw, 600px"
+          />
+        </div>
+      </div>
+    </Reveal>
+  );
+}
+
+type ModuleParts = { base: string; k: (s: string) => string; folder: string };
+
+export function ModuleRenderer({ projectId, module }: ModuleRendererProps) {
+  const base = `projects.${projectId}.modules.${module.id}`;
+  const k = (suffix: string) => `${base}.${suffix}`;
+  const folder = `portfolio/${projectId}/modules/${module.id}`;
+  const parts = { base, k, folder };
+  const kind: ModuleType = module.type;
+
+  const captionText = (key: string, centered = false) => (
+    <EditableText
+      contentKey={k(key)}
+      defaultValue=""
+      placeholder="설명 (선택)"
+      as="p"
+      className={`mt-3 text-[#6B6B6B] ${centered ? 'text-center' : ''}`}
+      style={type.caption}
+    />
+  );
+
+  const image = (key: string, className: string) => (
+    <EditableImage
+      contentKey={k(key)}
+      defaultSrc=""
+      className={className}
+      folder={folder}
+    />
+  );
+
+  switch (kind) {
+    case 'heading':
+      return (
+        <Reveal>
+          <EditableText
+            contentKey={k('title')}
+            defaultValue=""
+            placeholder="섹션 제목"
+            as="h2"
+            className="mb-4 text-[#1A1A1A]"
+            style={type.sectionLabel}
+          />
+          <div className="h-px w-full bg-[#E0E0E0]" />
+        </Reveal>
       );
 
     case 'text':
       return (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6 }}
-        >
+        <Reveal>
           <EditableText
             contentKey={k('body')}
-            defaultValue="여기에 내용을 작성하세요. 여러 줄을 사용하려면 Shift+Enter를 쓰거나 편집 모드에서 Ctrl+Enter로 저장하세요."
+            defaultValue=""
+            placeholder="여기에 내용을 작성하세요"
             as="div"
             multiline
-            className="text-[#1A1A1A] max-w-3xl"
-            style={{
-              fontFamily: 'Inter, Pretendard, sans-serif',
-              fontWeight: 300,
-              fontSize: '16px',
-              lineHeight: '1.9',
-              letterSpacing: '0.01em',
-              whiteSpace: 'pre-line',
-            }}
+            className="max-w-3xl text-[#1A1A1A]"
+            style={type.body}
           />
-        </motion.div>
+        </Reveal>
       );
 
     case 'image':
       return (
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.7 }}
-        >
-          <EditableImage
-            contentKey={k('image')}
-            defaultSrc=""
-            alt=""
-            className="w-full max-w-4xl mx-auto aspect-[4/3] object-cover"
-            folder={folder}
-          />
-          <EditableText
-            contentKey={k('caption')}
-            defaultValue=""
-            as="p"
-            className="text-[#999999] mt-4 text-center block"
-            style={{
-              fontFamily: 'Inter, Pretendard, sans-serif',
-              fontWeight: 400,
-              fontSize: '12px',
-              letterSpacing: '0.05em',
-              textTransform: 'uppercase',
-            }}
-          />
-        </motion.div>
-      );
-
-    case 'image-grid-2':
-      return (
-        <motion.div
-          className="grid grid-cols-1 md:grid-cols-2 gap-6"
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.7 }}
-        >
-          {[1, 2].map((n) => (
-            <div key={n}>
-              <EditableImage
-                contentKey={k(`image-${n}`)}
-                defaultSrc=""
-                alt=""
-                className="w-full aspect-[4/3] object-cover"
-                folder={folder}
-              />
-              <EditableText
-                contentKey={k(`caption-${n}`)}
-                defaultValue=""
-                as="p"
-                className="text-[#999999] mt-3 block"
-                style={{
-                  fontFamily: 'Inter, Pretendard, sans-serif',
-                  fontWeight: 400,
-                  fontSize: '12px',
-                  letterSpacing: '0.05em',
-                }}
-              />
-            </div>
-          ))}
-        </motion.div>
-      );
-
-    case 'image-grid-3':
-      return (
-        <motion.div
-          className="grid grid-cols-1 md:grid-cols-3 gap-6"
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.7 }}
-        >
-          {[1, 2, 3].map((n) => (
-            <div key={n}>
-              <EditableImage
-                contentKey={k(`image-${n}`)}
-                defaultSrc=""
-                alt=""
-                className="w-full aspect-square object-cover"
-                folder={folder}
-              />
-              <EditableText
-                contentKey={k(`caption-${n}`)}
-                defaultValue=""
-                as="p"
-                className="text-[#999999] mt-3 block"
-                style={{
-                  fontFamily: 'Inter, Pretendard, sans-serif',
-                  fontWeight: 400,
-                  fontSize: '12px',
-                  letterSpacing: '0.05em',
-                }}
-              />
-            </div>
-          ))}
-        </motion.div>
+        <Reveal>
+          {image('image', 'w-full max-w-4xl mx-auto aspect-[4/3] object-cover')}
+          {captionText('caption', true)}
+        </Reveal>
       );
 
     case 'full-image':
-      return (
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.7 }}
-        >
-          <EditableImage
-            contentKey={k('image')}
-            defaultSrc=""
-            alt=""
-            className="w-full aspect-[21/9] object-cover"
-            folder={folder}
-          />
-        </motion.div>
-      );
+      return <Reveal>{image('image', 'w-full aspect-[21/9] object-cover')}</Reveal>;
 
-    case 'image-text-2':
-    case 'image-text-3': {
-      const count = module.type === 'image-text-2' ? 2 : 3;
+    case 'image-grid-2':
+    case 'image-grid-3': {
+      const count = kind === 'image-grid-2' ? 2 : 3;
       return (
-        <motion.div
-          className={`grid grid-cols-1 md:grid-cols-${count} gap-8 md:gap-10`}
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.7 }}
-        >
-          {Array.from({ length: count }, (_, i) => i + 1).map((n) => (
-            <div key={n} className="flex flex-col">
-              <div className="mb-6">
-                <EditableImage
-                  contentKey={k(`image-${n}`)}
-                  defaultSrc=""
-                  alt=""
-                  className="w-full aspect-[1/0.85] object-cover"
-                  folder={folder}
-                />
-              </div>
-              <EditableText
-                contentKey={k(`title-${n}`)}
-                defaultValue={`항목 ${n}`}
-                as="h3"
-                className="text-[#1A1A1A] mb-3 block"
-                style={{
-                  fontFamily: 'Inter, Pretendard, sans-serif',
-                  fontWeight: 600,
-                  fontSize: '15px',
-                  letterSpacing: '0.01em',
-                }}
-              />
-              <EditableText
-                contentKey={k(`body-${n}`)}
-                defaultValue="설명을 입력하세요."
-                as="p"
-                multiline
-                className="text-[#666666]"
-                style={{
-                  fontFamily: 'Inter, Pretendard, sans-serif',
-                  fontWeight: 300,
-                  fontSize: '13px',
-                  lineHeight: '1.8',
-                  whiteSpace: 'pre-line',
-                }}
-              />
-            </div>
-          ))}
-        </motion.div>
+        <Cards
+          base={base}
+          count={count}
+          className={GRID[count]}
+          render={(n) => (
+            <>
+              {image(
+                `image-${n}`,
+                `w-full object-cover ${count === 2 ? 'aspect-[4/3]' : 'aspect-square'}`
+              )}
+              {captionText(`caption-${n}`)}
+            </>
+          )}
+        />
       );
     }
 
-    case 'eyebrow-title':
+    case 'image-text-2':
+    case 'image-text-3': {
+      const count = kind === 'image-text-2' ? 2 : 3;
       return (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.7 }}
-        >
-          <EditableText
-            contentKey={k('eyebrow')}
-            defaultValue="Core Concept"
-            as="p"
-            className="text-[#5bc0cc] mb-4 block"
-            style={{
-              fontFamily: 'Inter, sans-serif',
-              fontWeight: 500,
-              fontSize: '12px',
-              letterSpacing: '0.15em',
-              textTransform: 'uppercase',
-            }}
-          />
-          <EditableText
-            contentKey={k('title')}
-            defaultValue="큰 제목을 입력하세요"
-            as="h3"
-            className="text-[#1A1A1A] block"
-            style={{
-              fontFamily: 'Inter, Pretendard, sans-serif',
-              fontWeight: 600,
-              fontSize: '32px',
-              lineHeight: '1.3',
-              letterSpacing: '-0.01em',
-            }}
-          />
-        </motion.div>
+        <Cards
+          base={base}
+          count={count}
+          className={GRID[count]}
+          render={(n) => (
+            <>
+              <div className="mb-5">{image(`image-${n}`, 'w-full aspect-[1/0.85] object-cover')}</div>
+              <EditableText
+                contentKey={k(`title-${n}`)}
+                defaultValue=""
+                placeholder={`제목 ${n}`}
+                as="h3"
+                className="mb-2 text-[#1A1A1A]"
+                style={type.itemTitle}
+              />
+              <EditableText
+                contentKey={k(`body-${n}`)}
+                defaultValue=""
+                placeholder="설명을 입력하세요"
+                as="p"
+                multiline
+                className="text-[#4A4A4A]"
+                style={type.bodySmall}
+              />
+            </>
+          )}
+        />
       );
-
-    case 'numbered-list-3':
-      return (
-        <motion.div
-          className="flex flex-col divide-y divide-[#E0E0E0]"
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.7 }}
-        >
-          {[1, 2, 3].map((n) => (
-            <div
-              key={n}
-              className="grid grid-cols-[120px_1fr] gap-4 py-6 first:pt-0 last:pb-0"
-            >
-              <div className="flex flex-col justify-center pl-6">
-                <EditableText
-                  contentKey={k(`number-${n}`)}
-                  defaultValue={`0${n}`}
-                  as="span"
-                  className="text-[#5bc0cc] mb-2 block"
-                  style={{
-                    fontFamily: 'Inter, sans-serif',
-                    fontWeight: 500,
-                    fontSize: '11px',
-                    letterSpacing: '0.1em',
-                  }}
-                />
-                <EditableText
-                  contentKey={k(`label-${n}`)}
-                  defaultValue={`항목 ${n}`}
-                  as="h3"
-                  className="text-[#1A1A1A] block"
-                  style={{
-                    fontFamily: 'Inter, Pretendard, sans-serif',
-                    fontWeight: 600,
-                    fontSize: '15px',
-                    letterSpacing: '0.01em',
-                  }}
-                />
-              </div>
-              <div className="flex items-center">
-                <EditableText
-                  contentKey={k(`desc-${n}`)}
-                  defaultValue="설명을 입력하세요."
-                  as="p"
-                  multiline
-                  className="text-[#666666]"
-                  style={{
-                    fontFamily: 'Inter, Pretendard, sans-serif',
-                    fontWeight: 300,
-                    fontSize: '13px',
-                    lineHeight: '1.8',
-                    whiteSpace: 'pre-line',
-                  }}
-                />
-              </div>
-            </div>
-          ))}
-        </motion.div>
-      );
+    }
 
     case 'image-details-3':
       return (
-        <motion.div
-          className="grid grid-cols-1 md:grid-cols-3 gap-10"
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.7 }}
-        >
-          {[1, 2, 3].map((n) => (
-            <div key={n} className="flex flex-col">
-              <div className="mb-6">
-                <EditableImage
-                  contentKey={k(`image-${n}`)}
-                  defaultSrc=""
-                  alt=""
-                  className="w-full object-contain"
-                  folder={folder}
-                />
-              </div>
+        <Cards
+          base={base}
+          count={3}
+          className={GRID[3]}
+          render={(n) => (
+            <>
+              <div className="mb-5">{image(`image-${n}`, 'w-full object-contain')}</div>
               <EditableText
                 contentKey={k(`eyebrow-${n}`)}
-                defaultValue="Floor"
+                defaultValue=""
+                placeholder="라벨"
                 as="span"
-                className="text-[#5bc0cc] mb-1 block"
-                style={{
-                  fontFamily: 'Inter, sans-serif',
-                  fontWeight: 500,
-                  fontSize: '11px',
-                  letterSpacing: '0.15em',
-                  textTransform: 'uppercase',
-                }}
+                className="mb-1 block text-[#1F7A85]"
+                style={type.eyebrow}
               />
               <EditableText
                 contentKey={k(`title-${n}`)}
-                defaultValue={`${4 + n}F`}
+                defaultValue=""
+                placeholder="큰 제목"
                 as="h3"
-                className="text-[#1A1A1A] mb-4 block"
-                style={{
-                  fontFamily: 'Inter, Pretendard, sans-serif',
-                  fontWeight: 600,
-                  fontSize: '24px',
-                  letterSpacing: '-0.01em',
-                }}
+                className="mb-3 text-[#1A1A1A]"
+                style={type.subTitle}
               />
-              <div className="w-8 h-px bg-[#E0E0E0] mb-4" />
+              <div className="mb-3 h-px w-8 bg-[#E0E0E0]" />
               <EditableText
                 contentKey={k(`body-${n}`)}
-                defaultValue={'항목 1\n항목 2\n항목 3'}
+                defaultValue=""
+                placeholder={'항목을 한 줄에 하나씩'}
                 as="div"
                 multiline
-                className="text-[#666666]"
-                style={{
-                  fontFamily: 'Inter, Pretendard, sans-serif',
-                  fontWeight: 300,
-                  fontSize: '13px',
-                  lineHeight: '1.8',
-                  whiteSpace: 'pre-line',
-                }}
+                className="text-[#4A4A4A]"
+                style={type.bodySmall}
               />
-            </div>
-          ))}
-        </motion.div>
+            </>
+          )}
+        />
       );
 
     case 'image-mosaic-3':
       return (
-        <motion.div
-          className="grid grid-cols-12 gap-4"
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.7 }}
-        >
-          <div className="col-span-12 md:col-span-7 overflow-hidden">
-            <EditableImage
-              contentKey={k('image-1')}
-              defaultSrc=""
-              alt=""
-              className="w-full h-full object-cover aspect-[16/10]"
-              folder={folder}
-            />
-          </div>
-          <div className="col-span-12 md:col-span-5 overflow-hidden">
-            <EditableImage
-              contentKey={k('image-2')}
-              defaultSrc=""
-              alt=""
-              className="w-full h-full object-cover aspect-[16/10]"
-              folder={folder}
-            />
-          </div>
-          <div className="col-span-12 overflow-hidden">
-            <EditableImage
-              contentKey={k('image-3')}
-              defaultSrc=""
-              alt=""
-              className="w-full object-cover aspect-[21/9]"
-              folder={folder}
-            />
-          </div>
-        </motion.div>
-      );
-
-    case 'text-image-split':
-      return (
-        <motion.div
-          className="grid grid-cols-1 md:grid-cols-2 gap-10 md:gap-16 items-center"
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.7 }}
-        >
-          <div className="flex flex-col">
-            <EditableText
-              contentKey={k('title')}
-              defaultValue="소제목"
-              as="h3"
-              className="text-[#1A1A1A] mb-4 block"
-              style={{
-                fontFamily: 'Inter, Pretendard, sans-serif',
-                fontWeight: 600,
-                fontSize: '24px',
-                letterSpacing: '-0.01em',
-                lineHeight: 1.3,
-              }}
-            />
-            <EditableText
-              contentKey={k('body')}
-              defaultValue="여기에 설명을 입력하세요. 이 블록은 왼쪽에 텍스트, 오른쪽에 이미지가 배치됩니다."
-              as="div"
-              multiline
-              className="text-[#666666]"
-              style={{
-                fontFamily: 'Inter, Pretendard, sans-serif',
-                fontWeight: 300,
-                fontSize: '15px',
-                lineHeight: '1.9',
-                letterSpacing: '0.01em',
-                whiteSpace: 'pre-line',
-              }}
-            />
-          </div>
-          <EditableImage
-            contentKey={k('image')}
-            defaultSrc=""
-            alt=""
-            className="w-full aspect-[4/3] object-cover"
-            folder={folder}
-          />
-        </motion.div>
-      );
-
-    case 'target-diagram':
-      return (
-        <motion.div
-          className="grid grid-cols-1 md:grid-cols-[auto_1fr] gap-0"
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.7 }}
-        >
-          <div className="flex items-center justify-center mb-8 md:mb-0 md:border-r md:border-[#E0E0E0] md:pr-8">
-            <EditableImage
-              contentKey={k('image')}
-              defaultSrc=""
-              alt=""
-              className="w-full max-w-[240px] object-contain"
-              folder={folder}
-            />
-          </div>
-          <div className="flex flex-col divide-y divide-[#E0E0E0] md:pl-8">
-            {[1, 2, 3].map((n) => (
-              <div
-                key={n}
-                className="grid grid-cols-[110px_1fr] gap-4 py-6 first:pt-0 last:pb-0"
-              >
-                <div className="flex flex-col justify-center">
-                  <EditableText
-                    contentKey={k(`number-${n}`)}
-                    defaultValue={`0${n}`}
-                    as="span"
-                    className="text-[#5bc0cc] mb-2 block"
-                    style={{
-                      fontFamily: 'Inter, sans-serif',
-                      fontWeight: 500,
-                      fontSize: '11px',
-                      letterSpacing: '0.1em',
-                    }}
-                  />
-                  <EditableText
-                    contentKey={k(`label-${n}`)}
-                    defaultValue={`항목 ${n}`}
-                    as="h3"
-                    className="text-[#1A1A1A] block"
-                    style={{
-                      fontFamily: 'Inter, Pretendard, sans-serif',
-                      fontWeight: 600,
-                      fontSize: '15px',
-                      letterSpacing: '0.01em',
-                    }}
-                  />
-                </div>
-                <div className="flex items-center">
-                  <EditableText
-                    contentKey={k(`desc-${n}`)}
-                    defaultValue="설명을 입력하세요."
-                    as="p"
-                    multiline
-                    className="text-[#666666]"
-                    style={{
-                      fontFamily: 'Inter, Pretendard, sans-serif',
-                      fontWeight: 300,
-                      fontSize: '13px',
-                      lineHeight: '1.8',
-                      whiteSpace: 'pre-line',
-                    }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </motion.div>
+        <ImageGroup groupKey={base}>
+          <Reveal className="grid grid-cols-12 gap-4">
+            <div className="col-span-12 min-w-0 md:col-span-7">
+              {image('image-1', 'w-full object-cover aspect-[16/10]')}
+            </div>
+            <div className="col-span-12 min-w-0 md:col-span-5">
+              {image('image-2', 'w-full object-cover aspect-[16/10]')}
+            </div>
+            <div className="col-span-12 min-w-0">
+              {image('image-3', 'w-full object-cover aspect-[21/9]')}
+            </div>
+          </Reveal>
+        </ImageGroup>
       );
 
     case 'dual-image':
       return (
-        <motion.div
-          className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end"
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.7 }}
-        >
-          {[1, 2].map((n) => (
-            <div key={n}>
-              <EditableImage
-                contentKey={k(`image-${n}`)}
-                defaultSrc=""
-                alt=""
-                className="w-full object-contain"
-                folder={folder}
-              />
-              <EditableText
-                contentKey={k(`caption-${n}`)}
-                defaultValue=""
-                as="p"
-                className="text-[#999999] mt-4 text-center block"
-                style={{
-                  fontFamily: 'Inter, Pretendard, sans-serif',
-                  fontWeight: 400,
-                  fontSize: '12px',
-                  letterSpacing: '0.05em',
-                  textTransform: 'uppercase',
-                }}
-              />
-            </div>
-          ))}
-        </motion.div>
+        <Cards
+          base={base}
+          count={2}
+          className={`${GRID[2]} items-end`}
+          render={(n) => (
+            <>
+              {image(`image-${n}`, 'w-full object-contain')}
+              {captionText(`caption-${n}`, true)}
+            </>
+          )}
+        />
       );
+
+    case 'eyebrow-title':
+      return (
+        <Reveal>
+          <EditableText
+            contentKey={k('eyebrow')}
+            defaultValue=""
+            placeholder="작은 라벨"
+            as="p"
+            className="mb-3 text-[#1F7A85]"
+            style={type.eyebrow}
+          />
+          <EditableText
+            contentKey={k('title')}
+            defaultValue=""
+            placeholder="큰 제목을 입력하세요"
+            as="h3"
+            className="text-[#1A1A1A]"
+            style={type.display}
+          />
+        </Reveal>
+      );
+
+    case 'numbered-list-3':
+      return (
+        <Reveal>
+          <NumberedList base={base} k={k} />
+        </Reveal>
+      );
+
+    case 'text-image-split':
+      return <TextImageSplit {...parts} />;
+
+    case 'target-diagram':
+      return <TargetDiagram {...parts} />;
 
     default:
       return null;

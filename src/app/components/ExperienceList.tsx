@@ -21,6 +21,9 @@ import { useAuth } from '../lib/auth';
 import { useContent } from '../lib/content';
 import { useExperience, type ExperienceItem } from '../lib/experience';
 import { EditableText } from './admin/EditableText';
+import { CvEntries } from './CvEntries';
+import { splitEntries } from '../lib/cv';
+import { FONT } from '../lib/type';
 
 export function ExperienceList() {
   const { isAdmin } = useAuth();
@@ -87,7 +90,7 @@ export function ExperienceList() {
           onClick={handleAdd}
           className="mt-4 w-full flex items-center justify-center gap-2 py-3 border border-dashed border-[#DDDDDD] rounded text-[#999999] hover:text-[#0057FF] hover:border-[#0057FF] transition-colors duration-200"
           style={{
-            fontFamily: 'Inter, Pretendard, sans-serif',
+            fontFamily: "Inter, 'Pretendard Variable', Pretendard, sans-serif",
             fontWeight: 400,
             fontSize: '13px',
             letterSpacing: '0.03em',
@@ -112,7 +115,7 @@ function ExperienceRow({
   isAdmin: boolean;
   onRemove: () => void;
 }) {
-  const { get } = useContent();
+  const { get, getRaw } = useContent();
   const {
     attributes,
     listeners,
@@ -129,6 +132,7 @@ function ExperienceRow({
     zIndex: isDragging ? 30 : undefined,
   };
 
+  const category = getRaw(`experience.${item.id}.year`, item.year);
   const detail = get(`experience.${item.id}.detail`, '');
   const showDetail = isAdmin || detail.length > 0;
 
@@ -136,14 +140,14 @@ function ExperienceRow({
     <div
       ref={setNodeRef}
       style={style}
-      className="group/item relative flex items-start gap-3 py-5 border-b border-[#E5E5E5]"
-      {...attributes}
+      className="group/item relative flex items-start gap-3 border-b border-[#E5E5E5] py-6"
     >
       {isAdmin && (
         <button
           type="button"
+          {...attributes}
           {...listeners}
-          className="flex-shrink-0 mt-1 text-[#BBBBBB] hover:text-[#0057FF] transition-colors"
+          className="mt-1 flex-shrink-0 touch-none text-[#BBBBBB] transition-colors hover:text-[#0057FF]"
           style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
           aria-label="드래그로 순서 변경"
           title="드래그로 순서 변경"
@@ -152,18 +156,20 @@ function ExperienceRow({
         </button>
       )}
 
-      <div className="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-[150px_1fr] gap-1 sm:gap-8">
+      <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-[130px_minmax(0,1fr)] sm:gap-6">
         <EditableText
           contentKey={`experience.${item.id}.year`}
           defaultValue={item.year}
+          placeholder="분류 (예: Career)"
           as="p"
-          className="text-[#999999] block sm:pt-0.5"
+          className="block text-[#555]"
           style={{
-            fontFamily: 'Inter, Pretendard, sans-serif',
-            fontWeight: 500,
+            fontFamily: FONT,
+            fontWeight: 600,
             fontSize: '13px',
-            letterSpacing: '0.04em',
-            fontVariantNumeric: 'tabular-nums',
+            lineHeight: '24px',
+            letterSpacing: '0.08em',
+            textTransform: 'uppercase',
           }}
         />
 
@@ -171,31 +177,29 @@ function ExperienceRow({
           <EditableText
             contentKey={`experience.${item.id}.title`}
             defaultValue={item.title}
-            as="p"
-            className="text-[#1A1A1A] block"
-            style={{
-              fontFamily: 'Inter, Pretendard, sans-serif',
-              fontWeight: 600,
-              fontSize: '16px',
-              letterSpacing: '0.01em',
-              lineHeight: 1.5,
-            }}
+            placeholder="한 줄에 하나씩 입력하세요"
+            as="div"
+            multiline
+            className="block text-[#1A1A1A]"
+            style={{ fontFamily: FONT, fontWeight: 500, fontSize: '15px', lineHeight: '24px' }}
+            toDraft={(value) => splitEntries(value, category).join('\n')}
+            render={(value) => <CvEntries value={value} category={category} />}
+            hint="한 줄에 하나씩 적으세요. 줄 앞의 날짜(2025.03 ~ 2025.12)는 자동으로 정렬됩니다."
           />
           {showDetail && (
             <EditableText
               contentKey={`experience.${item.id}.detail`}
               defaultValue=""
+              placeholder="추가 설명 (선택)"
               as="div"
               multiline
-              className="text-[#666666] block mt-1"
+              className="mt-2 block text-[#4A4A4A]"
               style={{
-                fontFamily: 'Inter, Pretendard, sans-serif',
-                fontWeight: 300,
+                fontFamily: FONT,
+                fontWeight: 400,
                 fontSize: '14px',
-                lineHeight: 1.6,
-                letterSpacing: '0.01em',
+                lineHeight: 1.7,
                 whiteSpace: 'pre-line',
-                minHeight: isAdmin && detail.length === 0 ? '1.4em' : undefined,
               }}
             />
           )}
@@ -206,7 +210,7 @@ function ExperienceRow({
         <button
           type="button"
           onClick={onRemove}
-          className="flex-shrink-0 opacity-0 group-hover/item:opacity-100 transition-opacity duration-200 p-1.5 text-[#999999] hover:text-[#D00]"
+          className="ed-hover flex-shrink-0 p-1.5 text-[#999999] opacity-0 transition-opacity duration-200 hover:text-[#D00] group-hover/item:opacity-100"
           aria-label="삭제"
         >
           <X size={16} />

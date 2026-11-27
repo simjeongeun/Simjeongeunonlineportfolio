@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
 import { getDb } from './firebase';
+import { isRealSnapshot } from './loaded';
 
 export type ModuleType =
   | 'heading'
@@ -57,31 +58,41 @@ function makeId(): string {
   return `m-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
+// Last seen modules per page, so returning to a page renders at full height at
+// once and the scroll position can be restored.
+const seen = new Map<string, ProjectModule[]>();
+
 export function useProjectModules(projectId: string): UseProjectModulesResult {
-  const [modules, setModules] = useState<ProjectModule[]>([]);
-  const [ready, setReady] = useState(false);
+  // Tagged with its page so a route change never shows (or saves) the previous
+  // page's modules.
+  const [loaded, setLoaded] = useState<{ id: string; modules: ProjectModule[] } | null>(null);
+  const ready = loaded?.id === projectId;
+  const modules = useMemo(
+    () => (loaded?.id === projectId ? loaded.modules : seen.get(projectId) ?? []),
+    [loaded, projectId]
+  );
 
   useEffect(() => {
+    const setModules = (next: ProjectModule[]) => {
+      seen.set(projectId, next);
+      setLoaded({ id: projectId, modules: next });
+    };
     const db = getDb();
     if (!db) {
-      setReady(true);
+      setModules([]);
       return;
     }
     const ref = doc(db, COLLECTION, `project-modules-${projectId}`);
     const unsubscribe = onSnapshot(
       ref,
       (snap) => {
-        if (snap.exists()) {
-          const data = snap.data() as { modules?: ProjectModule[] };
-          setModules(Array.isArray(data.modules) ? data.modules : []);
-        } else {
-          setModules([]);
-        }
-        setReady(true);
+        if (!isRealSnapshot(snap)) return;
+        const data = snap.exists() ? (snap.data() as { modules?: ProjectModule[] }) : {};
+        setModules(Array.isArray(data.modules) ? data.modules : []);
       },
       (err) => {
+        // Not marked ready: writing now could overwrite modules we never read.
         if (import.meta.env.DEV) console.warn('[project-modules] snapshot error', err);
-        setReady(true);
       }
     );
     return unsubscribe;
@@ -91,6 +102,8 @@ export function useProjectModules(projectId: string): UseProjectModulesResult {
     const writeRemote = async (next: ProjectModule[]) => {
       const db = getDb();
       if (!db) throw new Error('Firestore is not configured.');
+      if (!ready) throw new Error('아직 불러오는 중입니다. 잠시 후 다시 시도해주세요.');
+      setLoaded({ id: projectId, modules: next });
       const ref = doc(db, COLLECTION, `project-modules-${projectId}`);
       await setDoc(ref, { modules: next, __updatedAt: serverTimestamp() }, { merge: true });
     };
@@ -101,13 +114,11 @@ export function useProjectModules(projectId: string): UseProjectModulesResult {
       addModule: async (type) => {
         const created: ProjectModule = { id: makeId(), type };
         const next = [...modules, created];
-        setModules(next);
         await writeRemote(next);
         return created;
       },
       removeModule: async (id) => {
         const next = modules.filter((m) => m.id !== id);
-        setModules(next);
         await writeRemote(next);
       },
       reorderModules: async (fromIdx, toIdx) => {
@@ -115,12 +126,10 @@ export function useProjectModules(projectId: string): UseProjectModulesResult {
         const next = [...modules];
         const [moved] = next.splice(fromIdx, 1);
         next.splice(toIdx, 0, moved);
-        setModules(next);
         await writeRemote(next);
       },
       changeModuleType: async (id, newType) => {
         const next = modules.map((m) => (m.id === id ? { ...m, type: newType } : m));
-        setModules(next);
         await writeRemote(next);
       },
     };

@@ -1,44 +1,22 @@
-const CLOUD_NAME = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME as string | undefined;
+const UPLOAD_SEGMENT = '/image/upload/';
 
-export type CldImageOptions = {
-  width?: number;
-  height?: number;
-  crop?: 'fill' | 'fit' | 'limit' | 'scale' | 'thumb';
-  gravity?: 'auto' | 'center' | 'face' | 'north' | 'south' | 'east' | 'west';
-  format?: 'auto' | 'webp' | 'avif' | 'png' | 'jpg';
-  quality?: 'auto' | number;
-  dpr?: 'auto' | number;
-};
-
-function buildTransformations(opts: CldImageOptions = {}): string {
-  const {
-    width,
-    height,
-    crop,
-    gravity,
-    format = 'auto',
-    quality = 'auto',
-    dpr = 'auto',
-  } = opts;
-
-  const parts: string[] = [`f_${format}`, `q_${quality}`, `dpr_${dpr}`];
-  if (width) parts.push(`w_${width}`);
-  if (height) parts.push(`h_${height}`);
-  if (crop) parts.push(`c_${crop}`);
-  if (gravity) parts.push(`g_${gravity}`);
-  return parts.join(',');
+/**
+ * Admin uploads are stored as the original file (often several MB). For display
+ * we ask Cloudinary for a resized, re-encoded copy instead. Anything that is not
+ * an untransformed Cloudinary upload URL is returned unchanged.
+ */
+export function sizedImage(url: string, width: number): string {
+  if (!url.startsWith('https://res.cloudinary.com/')) return url;
+  const at = url.indexOf(UPLOAD_SEGMENT);
+  if (at < 0) return url;
+  const head = url.slice(0, at + UPLOAD_SEGMENT.length);
+  const tail = url.slice(at + UPLOAD_SEGMENT.length);
+  // A version segment directly after "upload/" means no transformation yet.
+  if (!/^v\d+\//.test(tail)) return url;
+  return `${head}f_auto,q_auto,c_limit,w_${width}/${tail}`;
 }
 
-export function cldImage(publicId: string, opts?: CldImageOptions): string {
-  if (!CLOUD_NAME) {
-    if (import.meta.env.DEV) {
-      console.warn(
-        '[cloudinary] VITE_CLOUDINARY_CLOUD_NAME is not set. Copy .env.example to .env.local and fill it in.'
-      );
-    }
-    return '';
-  }
-  const transformations = buildTransformations(opts);
-  const normalizedId = publicId.replace(/^\/+/, '');
-  return `https://res.cloudinary.com/${CLOUD_NAME}/image/upload/${transformations}/${normalizedId}`;
+export function imageSrcSet(url: string): string | undefined {
+  if (sizedImage(url, 800) === url) return undefined;
+  return [640, 1200, 1800, 2400].map((w) => `${sizedImage(url, w)} ${w}w`).join(', ');
 }

@@ -3,11 +3,13 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
 import { doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
 import { getDb } from './firebase';
+import { assertLoaded, isRealSnapshot } from './loaded';
 
 export type Project = {
   id: string;
@@ -92,6 +94,7 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
   const [projects, setProjects] = useState<Project[]>(DEFAULT_PROJECTS);
   const [seeded, setSeeded] = useState(false);
   const [ready, setReady] = useState(false);
+  const loadedRef = useRef(false);
 
   useEffect(() => {
     const db = getDb();
@@ -103,6 +106,7 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
     const unsubscribe = onSnapshot(
       ref,
       (snap) => {
+        if (isRealSnapshot(snap)) loadedRef.current = true;
         if (snap.exists()) {
           const data = snap.data() as { items?: Project[] };
           if (Array.isArray(data.items) && data.items.length > 0) {
@@ -121,6 +125,7 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const writeRemote = async (items: Project[]) => {
+    assertLoaded(loadedRef.current);
     const db = getDb();
     if (!db) throw new Error('Firestore is not configured.');
     const ref = doc(db, COLLECTION, DOC_ID);

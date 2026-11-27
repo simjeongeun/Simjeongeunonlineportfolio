@@ -1,7 +1,7 @@
 import { motion } from 'motion/react';
 import { ArrowRight, Plus, X } from 'lucide-react';
 import { DragHandleDots } from '../admin/DragHandleDots';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import {
   DndContext,
   closestCenter,
@@ -21,6 +21,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { useAuth } from '../../lib/auth';
 import { useProjects, type Project } from '../../lib/projects';
 import { EditableText } from '../admin/EditableText';
+import { FONT, sectionTitle } from '../../lib/type';
 
 export function WorkSection() {
   const navigate = useNavigate();
@@ -85,23 +86,19 @@ export function WorkSection() {
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.8 }}
-        className="mb-12 lg:mb-20"
+        className="mx-auto mb-10 max-w-6xl lg:mb-14"
       >
         <EditableText
           contentKey="section.work.heading"
           defaultValue="Selected Works"
           as="h2"
           className="text-[#1A1A1A] block"
-          style={{
-            fontFamily: 'Inter, Pretendard, sans-serif',
-            fontWeight: 300,
-            letterSpacing: '0.1em',
-          }}
+          style={sectionTitle}
         />
       </motion.div>
 
       <motion.div
-        className="max-w-6xl"
+        className="mx-auto max-w-6xl"
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.8, delay: 0.2 }}
@@ -123,7 +120,7 @@ export function WorkSection() {
             animate={{ opacity: 1 }}
             transition={{ duration: 0.4 }}
             style={{
-              fontFamily: 'Inter, Pretendard, sans-serif',
+              fontFamily: "Inter, 'Pretendard Variable', Pretendard, sans-serif",
               fontWeight: 400,
               fontSize: '14px',
               letterSpacing: '0.05em',
@@ -176,20 +173,22 @@ function ProjectRowContainer({
     <motion.div
       ref={setNodeRef}
       style={sortableStyle}
-      className="group relative cursor-pointer border-b border-[#EEEEEE] py-6 md:py-8 px-2 md:px-6 transition-all duration-300 hover:bg-[#F9F9F9]"
+      className="group relative border-b border-[#EEEEEE] py-6 md:py-8 px-2 md:px-6 transition-all duration-300 hover:bg-[#F9F9F9]"
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.6, delay }}
-      onClick={isAdmin ? undefined : onOpen}
-      {...attributes}
     >
+      {/* A real link, so the row works with keyboard and "open in new tab". */}
+      {!isAdmin && (
+        <Link to={project.path} className="absolute inset-0 z-[1]" aria-label={project.title} />
+      )}
       <div className="flex items-center justify-between gap-4 md:gap-8">
         {isAdmin && (
           <button
             type="button"
+            {...attributes}
             {...listeners}
-            onClick={(e) => e.stopPropagation()}
-            className="flex-shrink-0 text-[#888888] hover:text-[#0057FF] transition-colors"
+            className="flex-shrink-0 touch-none text-[#888888] hover:text-[#0057FF] transition-colors"
             style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
             aria-label="드래그로 순서 변경"
             title="드래그로 순서 변경"
@@ -203,9 +202,9 @@ function ProjectRowContainer({
             contentKey={`${k}.category`}
             defaultValue={project.category}
             as="p"
-            className="text-[#999999] mb-1 md:mb-2"
+            className="mb-1 text-[#6B6B6B] md:mb-2"
             style={{
-              fontFamily: 'Inter, Pretendard, sans-serif',
+              fontFamily: "Inter, 'Pretendard Variable', Pretendard, sans-serif",
               fontWeight: 400,
               fontSize: '12px',
               letterSpacing: '0.08em',
@@ -218,7 +217,7 @@ function ProjectRowContainer({
             as="h3"
             className="text-[#1A1A1A] mb-1 md:mb-2 text-[16px] md:text-[20px] lg:text-[24px]"
             style={{
-              fontFamily: 'Inter, Pretendard, sans-serif',
+              fontFamily: "Inter, 'Pretendard Variable', Pretendard, sans-serif",
               fontWeight: 700,
               letterSpacing: '0.01em',
             }}
@@ -227,12 +226,8 @@ function ProjectRowContainer({
             contentKey={`${k}.subtitle`}
             defaultValue={project.subtitle}
             as="p"
-            className="text-[#666666] text-[12px] md:text-[14px]"
-            style={{
-              fontFamily: 'Inter, Pretendard, sans-serif',
-              fontWeight: 300,
-              letterSpacing: '0.02em',
-            }}
+            className="text-[13px] text-[#555] md:text-[15px]"
+            style={{ fontFamily: FONT, fontWeight: 400, lineHeight: 1.6 }}
           />
         </div>
 
@@ -244,7 +239,7 @@ function ProjectRowContainer({
                 onClick={onOpen}
                 className="px-3 py-1.5 text-[#1A1A1A] border border-[#DDDDDD] rounded-full hover:bg-[#1A1A1A] hover:text-white transition-all duration-200"
                 style={{
-                  fontFamily: 'Inter, Pretendard, sans-serif',
+                  fontFamily: "Inter, 'Pretendard Variable', Pretendard, sans-serif",
                   fontWeight: 500,
                   fontSize: '11px',
                   letterSpacing: '0.05em',
@@ -266,7 +261,7 @@ function ProjectRowContainer({
               <span
                 className="hidden sm:inline"
                 style={{
-                  fontFamily: 'Inter, Pretendard, sans-serif',
+                  fontFamily: "Inter, 'Pretendard Variable', Pretendard, sans-serif",
                   fontWeight: 500,
                   fontSize: '14px',
                   letterSpacing: '0.05em',

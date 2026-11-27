@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { ProjectDetailTemplate } from './ProjectDetailTemplate';
 import { useProjects } from '../../lib/projects';
@@ -6,10 +5,6 @@ import { useProjects } from '../../lib/projects';
 export function GenericProject() {
   const { slug } = useParams<{ slug: string }>();
   const { getProject, ready } = useProjects();
-
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [slug]);
 
   if (!ready) {
     return <div style={{ minHeight: '100vh', background: '#fff' }} />;

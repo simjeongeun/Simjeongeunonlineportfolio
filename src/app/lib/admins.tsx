@@ -3,11 +3,13 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
 import { doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
 import { getDb } from './firebase';
+import { assertLoaded, isRealSnapshot } from './loaded';
 import { useAuth } from './auth';
 
 type AdminsContextValue = {
@@ -31,6 +33,7 @@ export function AdminsProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [emails, setEmails] = useState<string[]>([]);
   const [ready, setReady] = useState(false);
+  const loadedRef = useRef(false);
   const [docExists, setDocExists] = useState<boolean>(false);
 
   useEffect(() => {
@@ -43,6 +46,7 @@ export function AdminsProvider({ children }: { children: ReactNode }) {
     const unsubscribe = onSnapshot(
       ref,
       (snap) => {
+        if (isRealSnapshot(snap)) loadedRef.current = true;
         setDocExists(snap.exists());
         if (snap.exists()) {
           const data = snap.data() as { emails?: string[] };
@@ -65,7 +69,7 @@ export function AdminsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!ready) return;
     if (!user?.email) return;
-    if (docExists) return;
+    if (docExists || !loadedRef.current) return;
     const db = getDb();
     if (!db) return;
     const ref = doc(db, COLLECTION, DOC_ID);
@@ -82,6 +86,7 @@ export function AdminsProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AdminsContextValue>(() => {
     const writeRemote = async (next: string[]) => {
+      assertLoaded(loadedRef.current);
       const db = getDb();
       if (!db) throw new Error('Firestore is not configured.');
       const ref = doc(db, COLLECTION, DOC_ID);
@@ -106,6 +111,8 @@ export function AdminsProvider({ children }: { children: ReactNode }) {
       removeEmail: async (email) => {
         const n = normalizeEmail(email);
         const next = emails.filter((e) => e !== n);
+        // An empty list would lock everyone out of saving for good.
+        if (next.length === 0) throw new Error('마지막 관리자는 제거할 수 없습니다.');
         setEmails(next);
         await writeRemote(next);
       },

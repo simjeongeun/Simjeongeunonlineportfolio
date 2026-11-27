@@ -1,10 +1,12 @@
 import { Fragment, useEffect, useState } from 'react';
+import { useLocation } from 'react-router';
 import { Navigation } from './Navigation';
 import { InteractiveArtwork } from './InteractiveArtwork';
 import { motion } from 'motion/react';
 import { Settings, UserCog } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { useNav } from '../lib/nav';
+import { scrollToSection } from '../lib/scroll';
 import { EditableText } from './admin/EditableText';
 import { AdminLoginModal } from './admin/AdminLoginModal';
 import { AccountManagerModal } from './admin/AccountManagerModal';
@@ -14,29 +16,52 @@ import { ContactSection } from './sections/ContactSection';
 import { GenericSection } from './sections/GenericSection';
 
 export function MainPortfolio() {
-  const [activeSection, setActiveSection] = useState('work');
+  const [activeSection, setActiveSection] = useState('');
   const [loginOpen, setLoginOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const { isAdmin, signOut } = useAuth();
   const { items: navItems } = useNav();
+  const { hash } = useLocation();
 
   useEffect(() => {
+    // The active item is the last section whose top has passed the upper third.
     const handleScroll = () => {
-      const scrollPosition = window.scrollY + 200;
+      const atBottom =
+        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      let current = '';
       for (const item of navItems) {
         const element = document.getElementById(item.id);
-        if (element) {
-          const { offsetTop, offsetHeight } = element;
-          if (scrollPosition >= offsetTop && scrollPosition < offsetTop + offsetHeight) {
-            setActiveSection(item.id);
-            break;
-          }
+        if (!element) continue;
+        if (atBottom || element.getBoundingClientRect().top <= window.innerHeight * 0.35) {
+          current = item.id;
         }
       }
+      setActiveSection(current);
     };
-    window.addEventListener('scroll', handleScroll);
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, [navItems]);
+
+  // Arriving from a project page with "/#work".
+  useEffect(() => {
+    if (!hash) return;
+    const id = decodeURIComponent(hash.slice(1));
+    const go = () => scrollToSection(id, 'auto');
+    const frame = requestAnimationFrame(go);
+    // Fonts and late content can still move the section; correct once, unless
+    // the visitor has started scrolling.
+    const retry = setTimeout(go, 500);
+    const stop = () => clearTimeout(retry);
+    window.addEventListener('wheel', stop, { once: true, passive: true });
+    window.addEventListener('touchstart', stop, { once: true, passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      stop();
+      window.removeEventListener('wheel', stop);
+      window.removeEventListener('touchstart', stop);
+    };
+  }, [hash]);
 
   const renderSection = (id: string) => {
     switch (id) {
@@ -58,8 +83,9 @@ export function MainPortfolio() {
     <div className="relative w-full min-h-screen bg-white">
       <Navigation activeSection={activeSection} />
 
+      <main>
       {/* Hero Section */}
-      <section className="relative w-full h-screen bg-white overflow-hidden">
+      <section className="relative w-full h-[100svh] min-h-[480px] bg-white overflow-hidden">
         <InteractiveArtwork />
 
         <motion.div
@@ -71,7 +97,7 @@ export function MainPortfolio() {
           <p
             className="text-[#1A1A1A] text-left"
             style={{
-              fontFamily: 'Inter, Pretendard, sans-serif',
+              fontFamily: "Inter, 'Pretendard Variable', Pretendard, sans-serif",
               fontWeight: 800,
               letterSpacing: '0.08em',
             }}
@@ -97,7 +123,7 @@ export function MainPortfolio() {
             as="h1"
             className="text-[#1A1A1A] whitespace-nowrap"
             style={{
-              fontFamily: 'Inter, Pretendard, sans-serif',
+              fontFamily: "Inter, 'Pretendard Variable', Pretendard, sans-serif",
               fontWeight: 300,
               fontSize: '24px',
               letterSpacing: '0.2em',
@@ -112,6 +138,8 @@ export function MainPortfolio() {
         <Fragment key={item.id}>{renderSection(item.id)}</Fragment>
       ))}
 
+      </main>
+
       {/* Footer + admin controls */}
       <footer className="relative w-full bg-white px-6 sm:px-10 md:px-16 lg:px-32 pb-12">
         <div className="max-w-4xl mx-auto">
@@ -124,11 +152,12 @@ export function MainPortfolio() {
           >
             <EditableText
               contentKey="footer.copyright"
+              layout={false}
               defaultValue="© 2026 Sim Jeong Eun. All rights reserved."
               as="p"
               className="text-[#999999] text-center block"
               style={{
-                fontFamily: 'Inter, Pretendard, sans-serif',
+                fontFamily: "Inter, 'Pretendard Variable', Pretendard, sans-serif",
                 fontWeight: 300,
                 fontSize: '14px',
               }}
@@ -141,7 +170,7 @@ export function MainPortfolio() {
                     onClick={() => setAccountOpen(true)}
                     className="flex items-center gap-2 px-4 py-2 text-[#1A1A1A] border border-[#DDDDDD] rounded-full hover:border-[#0057FF] hover:text-[#0057FF] transition-all duration-200"
                     style={{
-                      fontFamily: 'Inter, Pretendard, sans-serif',
+                      fontFamily: "Inter, 'Pretendard Variable', Pretendard, sans-serif",
                       fontWeight: 500,
                       fontSize: '12px',
                       letterSpacing: '0.05em',
@@ -156,7 +185,7 @@ export function MainPortfolio() {
                     }}
                     className="flex items-center gap-2 px-4 py-2 text-[#0057FF] border border-[#0057FF] rounded-full hover:bg-[#0057FF] hover:text-white transition-all duration-200"
                     style={{
-                      fontFamily: 'Inter, Pretendard, sans-serif',
+                      fontFamily: "Inter, 'Pretendard Variable', Pretendard, sans-serif",
                       fontWeight: 500,
                       fontSize: '12px',
                       letterSpacing: '0.05em',
@@ -169,9 +198,9 @@ export function MainPortfolio() {
               ) : (
                 <button
                   onClick={() => setLoginOpen(true)}
-                  className="text-[#CCCCCC] hover:text-[#999999] transition-colors duration-200"
+                  className="p-3 text-[#BBBBBB] hover:text-[#6B6B6B] transition-colors duration-200"
                   style={{
-                    fontFamily: 'Inter, Pretendard, sans-serif',
+                    fontFamily: "Inter, 'Pretendard Variable', Pretendard, sans-serif",
                     fontWeight: 300,
                     fontSize: '12px',
                   }}

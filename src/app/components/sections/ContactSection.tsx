@@ -1,23 +1,70 @@
 import { motion } from 'motion/react';
-import { Mail, Phone } from 'lucide-react';
+import { Mail, Phone, type LucideIcon } from 'lucide-react';
 import { EditableText } from '../admin/EditableText';
-import { useContentValue } from '../../lib/content';
+import { useAuth } from '../../lib/auth';
+import { useContent } from '../../lib/content';
 import { ContactSocialLinks } from '../ContactSocialLinks';
+import { FONT, sectionTitle } from '../../lib/type';
 
 const DEFAULT_EMAIL = 'simjeongeun@example.com';
 const DEFAULT_PHONE = '+82 10-8432-5901';
 
-export function ContactSection() {
-  const email = useContentValue('contact.email', DEFAULT_EMAIL);
-  const phone = useContentValue('contact.phone', DEFAULT_PHONE);
-  const telHref = `tel:${phone.replace(/[^\d+]/g, '')}`;
+function ContactRow({
+  icon: Icon,
+  contentKey,
+  defaultValue,
+  href,
+}: {
+  icon: LucideIcon;
+  contentKey: string;
+  defaultValue: string;
+  href: (value: string) => string;
+}) {
+  const { isAdmin } = useAuth();
+  const { getRaw } = useContent();
+  const value = getRaw(contentKey, defaultValue).trim();
+  if (!isAdmin && !value) return null;
 
+  const text = (
+    <EditableText
+      contentKey={contentKey}
+      defaultValue={defaultValue}
+      layout={false}
+      placeholder="연락처 입력"
+      as="span"
+      className="min-w-0 [overflow-wrap:anywhere]"
+    />
+  );
+  const style = { fontFamily: FONT, fontWeight: 400, fontSize: '18px' };
+
+  return (
+    <div className="flex items-center gap-4">
+      <Icon size={24} className="flex-shrink-0 text-[#0057FF]" />
+      {isAdmin ? (
+        // Not a link while editing, so a click edits instead of opening mail.
+        <span className="min-w-0 text-[#1A1A1A]" style={style}>
+          {text}
+        </span>
+      ) : (
+        <a
+          href={href(value)}
+          className="min-w-0 py-1 text-[#1A1A1A] transition-colors duration-200 hover:text-[#0057FF]"
+          style={style}
+        >
+          {text}
+        </a>
+      )}
+    </div>
+  );
+}
+
+export function ContactSection() {
   return (
     <section
       id="contact"
-      className="relative w-full min-h-[60vh] bg-white px-6 sm:px-10 md:px-16 lg:px-32 py-16 lg:py-24"
+      className="relative min-h-[60vh] w-full bg-white px-6 py-16 sm:px-10 md:px-16 lg:px-32 lg:py-24"
     >
-      <div className="max-w-4xl mx-auto">
+      <div className="mx-auto max-w-4xl">
         <motion.div
           className="mb-12"
           initial={{ opacity: 0, y: -20 }}
@@ -29,13 +76,8 @@ export function ContactSection() {
             contentKey="section.contact.heading"
             defaultValue="Contact"
             as="h2"
-            className="text-[#1A1A1A] block"
-            style={{
-              fontFamily: 'Inter, Pretendard, sans-serif',
-              fontWeight: 300,
-              fontSize: '48px',
-              letterSpacing: '0.1em',
-            }}
+            className="block text-[#1A1A1A]"
+            style={sectionTitle}
           />
         </motion.div>
 
@@ -46,44 +88,18 @@ export function ContactSection() {
           transition={{ duration: 0.8, delay: 0.2 }}
           viewport={{ once: true }}
         >
-          <div className="flex items-center gap-4">
-            <Mail size={24} className="text-[#0057FF]" />
-            <a
-              href={`mailto:${email}`}
-              className="text-[#1A1A1A] hover:text-[#0057FF] transition-colors duration-200"
-              style={{
-                fontFamily: 'Inter, Pretendard, sans-serif',
-                fontWeight: 400,
-                fontSize: '18px',
-              }}
-            >
-              <EditableText
-                contentKey="contact.email"
-                defaultValue={DEFAULT_EMAIL}
-                as="span"
-              />
-            </a>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <Phone size={24} className="text-[#0057FF]" />
-            <a
-              href={telHref}
-              className="text-[#1A1A1A] hover:text-[#0057FF] transition-colors duration-200"
-              style={{
-                fontFamily: 'Inter, Pretendard, sans-serif',
-                fontWeight: 400,
-                fontSize: '18px',
-              }}
-            >
-              <EditableText
-                contentKey="contact.phone"
-                defaultValue={DEFAULT_PHONE}
-                as="span"
-              />
-            </a>
-          </div>
-
+          <ContactRow
+            icon={Mail}
+            contentKey="contact.email"
+            defaultValue={DEFAULT_EMAIL}
+            href={(v) => `mailto:${v}`}
+          />
+          <ContactRow
+            icon={Phone}
+            contentKey="contact.phone"
+            defaultValue={DEFAULT_PHONE}
+            href={(v) => `tel:${v.replace(/[^\d+]/g, '')}`}
+          />
           <ContactSocialLinks />
         </motion.div>
       </div>

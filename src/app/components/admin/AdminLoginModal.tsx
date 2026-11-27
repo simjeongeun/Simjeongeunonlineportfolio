@@ -58,7 +58,7 @@ export function AdminLoginModal({ open, onClose }: AdminLoginModalProps) {
           borderRadius: '12px',
           minWidth: '320px',
           boxShadow: '0 20px 60px rgba(0,0,0,0.2)',
-          fontFamily: 'Inter, Pretendard, sans-serif',
+          fontFamily: "Inter, 'Pretendard Variable', Pretendard, sans-serif",
           display: 'flex',
           flexDirection: 'column',
           gap: '12px',

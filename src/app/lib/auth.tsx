@@ -19,7 +19,8 @@ import {
   signOut as fbAuxSignOut,
   type User,
 } from 'firebase/auth';
-import { getFirebaseAuth, getMissingFirebaseEnvKeys, isFirebaseConfigured } from './firebase';
+import { waitForPendingWrites } from 'firebase/firestore';
+import { getDb, getFirebaseAuth, getMissingFirebaseEnvKeys, isFirebaseConfigured } from './firebase';
 
 type AuthContextValue = {
   user: User | null;
@@ -93,6 +94,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut: async () => {
         const auth = getFirebaseAuth();
         if (!auth) return;
+        // Unsent saves are dropped when the user changes, so let them finish.
+        const db = getDb();
+        if (db) {
+          await Promise.race([
+            waitForPendingWrites(db).catch(() => {}),
+            new Promise((resolve) => setTimeout(resolve, 5000)),
+          ]);
+        }
         await fbSignOut(auth);
       },
       changePassword: async (currentPassword, newPassword) => {

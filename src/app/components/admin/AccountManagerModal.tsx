@@ -136,7 +136,7 @@ export function AccountManagerModal({ open, onClose }: AccountManagerModalProps)
     borderRadius: 8,
     fontSize: 14,
     outline: 'none',
-    fontFamily: 'Inter, Pretendard, sans-serif',
+    fontFamily: "Inter, 'Pretendard Variable', Pretendard, sans-serif",
   };
 
   const tabBtn = (active: boolean): React.CSSProperties => ({
@@ -148,7 +148,7 @@ export function AccountManagerModal({ open, onClose }: AccountManagerModalProps)
     fontWeight: active ? 500 : 400,
     fontSize: 13,
     cursor: 'pointer',
-    fontFamily: 'Inter, Pretendard, sans-serif',
+    fontFamily: "Inter, 'Pretendard Variable', Pretendard, sans-serif",
     letterSpacing: '0.02em',
     borderBottom: active ? '2px solid #0057FF' : '2px solid transparent',
   });
@@ -181,7 +181,7 @@ export function AccountManagerModal({ open, onClose }: AccountManagerModalProps)
           maxWidth: 480,
           width: '92%',
           boxShadow: '0 20px 60px rgba(0,0,0,0.2)',
-          fontFamily: 'Inter, Pretendard, sans-serif',
+          fontFamily: "Inter, 'Pretendard Variable', Pretendard, sans-serif",
           overflow: 'hidden',
         }}
       >
@@ -213,7 +213,7 @@ export function AccountManagerModal({ open, onClose }: AccountManagerModalProps)
             <div>
               {emails.length === 0 ? (
                 <p style={{ margin: 0, fontSize: 13, color: '#999' }}>
-                  아직 관리자 목록이 비어있습니다. 로그인하면 자동으로 추가됩니다.
+                  아직 관리자 목록이 비어있습니다.
                 </p>
               ) : (
                 <ul

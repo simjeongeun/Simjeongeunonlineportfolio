@@ -7,7 +7,34 @@ This is a code bundle for Create Online Portfolio. The original project is avail
 ```bash
 npm i
 npm run dev
+npm run typecheck
+npm run build
 ```
+
+## 관리자 편집 방법
+
+화면 맨 아래 톱니바퀴 아이콘으로 로그인합니다. 점선 테두리가 있는 글과 사진을 누르면 화면 아래에 편집 패널이 열립니다.
+
+| 하고 싶은 일 | 방법 |
+| --- | --- |
+| 글 고치기 | 글을 눌러 입력 → "완료" 또는 바깥을 누르면 저장, Esc는 취소 |
+| 글상자 조절 | 패널에서 글자 크기, 정렬, 너비 조절, "끌어서 이동" 또는 화살표로 위치 이동 |
+| 사진 올리기 | "사진 바꾸기", 파일 끌어다 놓기, 또는 선택한 뒤 붙여넣기(Ctrl+V) |
+| 메인 이미지 | 프로젝트 맨 위 영역에서 올리기. 필요 없으면 오른쪽 위 "메인 이미지 숨기기" |
+| 사진 크기·위치 | 틀 비율, 채우기, 확대, 너비 조절. 모서리를 끌어 크기 조절, 사진을 끌어 위치 조절 |
+| 다이어그램 크기 맞추기 | 해당 영역의 "이미지 크기 맞추기" → 공통 틀 비율과 공통 크기 선택 |
+| 좌우·위아래 바꾸기 | "좌우 바꾸기", "자리 바꾸기", "Target 이미지를 왼쪽으로" 버튼 |
+| 카드 순서 | 카드 위의 ← → 버튼 |
+| 영역 순서 | 영역 오른쪽 위 손잡이를 끌거나 ↑ ↓ |
+| CV | 항목을 누르고 한 줄에 하나씩 입력. 줄 앞의 날짜는 자동 정렬 |
+
+너비·위치 조정은 PC 화면에만 적용되고, 휴대폰에서는 자동으로 한 줄 배치됩니다.
+
+## 배포
+
+Vercel이 `main` 브랜치를 자동 배포합니다. `vercel.json`의 rewrite가 있어야 `/projects/...` 주소를 직접 열거나 새로고침해도 페이지가 열립니다.
+
+---
 
 ## Environment
 
@@ -34,28 +61,7 @@ The frontend only uses the Cloudinary **cloud name** + an **unsigned upload pres
    - Max file size: reasonable limit (e.g. 10 MB)
 2. Copy the preset name into `VITE_CLOUDINARY_UPLOAD_PRESET` in `.env.local` (and in Vercel).
 
-### Using the helper
-
-```ts
-import { cldImage } from '@/app/lib/cloudinary';
-const hero = cldImage('portfolio/dynamic-modular/hero');
-```
-
-`cldImage` appends `f_auto,q_auto,dpr_auto` by default.
-
-### Pre-existing `public_id`s (`portfolio/dynamic-modular/`)
-
-| `public_id` | Description |
-| --- | --- |
-| `hero` | Project hero image |
-| `mask` | Mask illustration (Background) |
-| `target` | Target diagram |
-| `concept-unit` | Concept — unit elevation |
-| `concept-module-rail` | Concept — module & rail system |
-| `unit-1` · `unit-2` · `unit-3` | Unit diagrams |
-| `unit-combines` | Unit combines overview |
-| `floor-5` · `floor-6` · `floor-7` | Floor plans |
-| `render-1` · `render-2` · `render-3` | 3D renders |
+Project default images come from the printed portfolio and live in `public/work/`. Admin uploads replace them; display copies are resized by Cloudinary (`sizedImage` in `src/app/lib/cloudinary.ts`).
 
 ---
 
@@ -86,24 +92,11 @@ Site content (hero text, name, bio, contact info, project images) is editable at
 - The Cloudinary unsigned upload preset allows anyone with the preset name to upload to the configured folder. Keep the folder scoped (`portfolio/uploads`) and restrict allowed formats; rotate the preset if it is abused.
 - The old hardcoded admin password (`0000`) has been removed. There is no fallback — admin access requires a real Firebase user.
 
-### Using editable components
+### Editable components
 
 ```tsx
-import { EditableText } from '@/app/components/admin/EditableText';
-import { EditableImage } from '@/app/components/admin/EditableImage';
-
-<EditableText contentKey="hero.title" defaultValue="PORTFOLIO" as="span" className="..." />
-<EditableImage contentKey="projects.hero" defaultSrc={heroUrl} alt="Hero" className="..." />
+<EditableText contentKey="hero.title" defaultValue="PORTFOLIO" as="span" />
+<EditableImage contentKey="about.image" defaultSrc="" alt="..." />
 ```
 
-- When no admin is signed in, the component renders the stored value (or the default if nothing stored).
-- When an admin is signed in, text becomes click-to-edit and images show an upload button.
-- Saves go straight to Firestore; all clients see the update via Firestore's `onSnapshot`.
-
-### Currently editable fields
-
-- `hero.title`, `hero.name`
-- `about.name`, `about.bio`, `about.experience.year`, `about.experience.title`
-- `contact.email`, `contact.phone`
-
-Adding more is purely additive — wrap any text with `<EditableText contentKey="..." defaultValue="..." />` and it becomes editable in admin mode with persistence.
+Per-element layout settings are stored next to the content key (`<key>.box`, `.aspect`, `.fit`, `.position`), group sizes in `<group>.group`, and section order in `projects.<id>.blockOrder`.

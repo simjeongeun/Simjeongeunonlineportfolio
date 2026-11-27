@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate, Outlet } from "react-router";
+import { createBrowserRouter, Navigate, Outlet, ScrollRestoration } from "react-router";
 import { MainPortfolio } from "./components/MainPortfolio";
 import { DynamicModularProject } from "./components/projects/DynamicModularProject";
 import { OsullocProject } from "./components/projects/OsullocProject";
@@ -8,11 +8,32 @@ import { SmartRefrigeratorProject } from "./components/projects/SmartRefrigerato
 import { AquaSwarmProject } from "./components/projects/AquaSwarmProject";
 import { GenericProject } from "./components/projects/GenericProject";
 
+function RootLayout() {
+  return (
+    <>
+      <Outlet />
+      <ScrollRestoration />
+    </>
+  );
+}
+
+// Redirecting from the error boundary could loop, so offer a plain way out.
+function ErrorScreen() {
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center">
+      <p className="text-lg font-medium">화면을 표시하는 중 문제가 생겼습니다.</p>
+      <a href="/" className="rounded-full border border-[#111] px-5 py-2 text-sm">
+        처음 화면으로
+      </a>
+    </div>
+  );
+}
+
 export const router = createBrowserRouter([
   {
     path: "/",
-    element: <Outlet />,
-    errorElement: <Navigate to="/" replace />,
+    element: <RootLayout />,
+    errorElement: <ErrorScreen />,
     children: [
       {
         index: true,

@@ -10,10 +10,11 @@ export type CloudinaryUploadResult = {
   bytes: number;
 };
 
-// Skip files above this size limit (Cloudinary free tier caps around 10 MB).
+// Cloudinary's free plan rejects images above 10 MB, so anything close to that
+// must be shrunk here or the upload fails.
+const MAX_UPLOAD_BYTES = 9.5 * 1024 * 1024;
 const SKIP_RESIZE_BELOW = 512 * 1024; // images under 512 KB are small enough
 const TARGET_MAX_DIMENSION = 2400; // longest side in pixels after resize
-const JPEG_QUALITY = 0.85;
 
 function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -34,49 +35,65 @@ function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
   });
 }
 
+/**
+ * Shrinks big images before upload. PNG and WebP are re-encoded as WebP (keeps
+ * transparency), everything else as JPEG. If one pass is still over the upload
+ * limit the size and quality are lowered until it fits.
+ */
 async function downscaleIfLarge(file: File): Promise<File> {
-  if (!file.type.startsWith('image/') || file.type === 'image/svg+xml') return file;
+  if (!file.type.startsWith('image/')) return file;
+  if (file.type === 'image/svg+xml' || file.type === 'image/gif') return file;
   if (file.size < SKIP_RESIZE_BELOW) return file;
 
+  let bitmap: ImageBitmap;
   try {
-    const bitmap = await withTimeout(createImageBitmap(file), 10000, 'Image decode');
-    const longest = Math.max(bitmap.width, bitmap.height);
-    if (longest <= TARGET_MAX_DIMENSION) {
-      bitmap.close?.();
-      return file;
-    }
-    const scale = TARGET_MAX_DIMENSION / longest;
-    const w = Math.round(bitmap.width * scale);
-    const h = Math.round(bitmap.height * scale);
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      bitmap.close?.();
-      return file;
-    }
-    ctx.drawImage(bitmap, 0, 0, w, h);
-    bitmap.close?.();
+    bitmap = await withTimeout(createImageBitmap(file), 15000, 'Image decode');
+  } catch (err) {
+    console.warn('[cloudinary-upload] could not decode image:', err);
+    return file;
+  }
 
-    const outputType =
-      file.type === 'image/png' || file.type === 'image/webp' ? file.type : 'image/jpeg';
-    const blob: Blob | null = await withTimeout(
-      new Promise<Blob | null>((resolve) =>
-        canvas.toBlob(resolve, outputType, JPEG_QUALITY)
-      ),
-      10000,
-      'Image encode'
-    );
-    if (!blob) return file;
-    if (blob.size >= file.size) return file; // skip if resize didn't help
-    return new File([blob], file.name.replace(/\.\w+$/, '') + '.' + outputType.split('/')[1], {
-      type: outputType,
-      lastModified: Date.now(),
-    });
+  try {
+    const longest = Math.max(bitmap.width, bitmap.height);
+    if (longest <= TARGET_MAX_DIMENSION && file.size <= MAX_UPLOAD_BYTES) return file;
+
+    const keepsAlpha = file.type === 'image/png' || file.type === 'image/webp';
+    let maxSide = Math.min(TARGET_MAX_DIMENSION, longest);
+    let quality = 0.9;
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const scale = maxSide / longest;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return file;
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+      const wanted = keepsAlpha ? 'image/webp' : 'image/jpeg';
+      const blob = await withTimeout(
+        new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, wanted, quality)),
+        15000,
+        'Image encode'
+      );
+      if (blob && blob.size <= MAX_UPLOAD_BYTES) {
+        if (blob.size >= file.size && file.size <= MAX_UPLOAD_BYTES) return file;
+        // Browsers without a WebP encoder silently return PNG.
+        const ext = blob.type.split('/')[1] || 'jpg';
+        return new File([blob], file.name.replace(/\.\w+$/, '') + '.' + ext, {
+          type: blob.type,
+          lastModified: Date.now(),
+        });
+      }
+      maxSide = Math.round(maxSide * 0.8);
+      quality -= 0.08;
+    }
+    return file;
   } catch (err) {
     console.warn('[cloudinary-upload] downscale skipped:', err);
     return file;
+  } finally {
+    bitmap.close?.();
   }
 }
 
@@ -98,7 +115,14 @@ export async function uploadToCloudinary(
     );
   }
 
+  if (!file.type.startsWith('image/')) {
+    throw new Error('이미지 파일만 올릴 수 있습니다. (JPG, PNG, WebP, GIF, SVG)');
+  }
+
   const prepared = await downscaleIfLarge(file);
+  if (prepared.size > MAX_UPLOAD_BYTES) {
+    throw new Error('파일이 너무 큽니다. 10MB보다 작은 이미지로 올려주세요.');
+  }
 
   const body = new FormData();
   body.append('file', prepared);

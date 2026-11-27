@@ -3,11 +3,13 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
 import { doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
 import { getDb } from './firebase';
+import { assertLoaded, isRealSnapshot } from './loaded';
 
 export type ExperienceItem = {
   id: string;
@@ -45,6 +47,7 @@ export function ExperienceProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ExperienceItem[]>(DEFAULT_EXPERIENCE);
   const [seeded, setSeeded] = useState(false);
   const [ready, setReady] = useState(false);
+  const loadedRef = useRef(false);
 
   useEffect(() => {
     const db = getDb();
@@ -56,6 +59,7 @@ export function ExperienceProvider({ children }: { children: ReactNode }) {
     const unsubscribe = onSnapshot(
       ref,
       (snap) => {
+        if (isRealSnapshot(snap)) loadedRef.current = true;
         if (snap.exists()) {
           const data = snap.data() as { items?: ExperienceItem[] };
           if (Array.isArray(data.items)) {
@@ -74,6 +78,7 @@ export function ExperienceProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const writeRemote = async (next: ExperienceItem[]) => {
+    assertLoaded(loadedRef.current);
     const db = getDb();
     if (!db) throw new Error('Firestore is not configured.');
     const ref = doc(db, COLLECTION, DOC_ID);

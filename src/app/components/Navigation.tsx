@@ -20,6 +20,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { EditableText } from './admin/EditableText';
 import { useAuth } from '../lib/auth';
+import { scrollToSection } from '../lib/scroll';
 import { useNav, type NavItem } from '../lib/nav';
 
 interface NavigationProps {
@@ -53,41 +54,44 @@ function NavItemButton({
   } = useSortable({ id: item.id, disabled: !isAdmin });
 
   const style: React.CSSProperties = {
-    transform: CSS.Transform.toString(transform),
+    transform: CSS.Translate.toString(transform),
     transition,
     opacity: isDragging ? 0.4 : 1,
-    cursor: isAdmin ? 'grab' : 'pointer',
-    touchAction: isAdmin ? 'none' : undefined,
   };
+  const Label: React.ElementType = isAdmin ? 'span' : 'button';
 
   return (
     <div
       ref={setNodeRef}
       style={style}
       className="relative group/item flex items-center gap-1.5"
-      {...attributes}
-      {...listeners}
     >
       {isAdmin && (
-        <span
-          className="inline-flex items-center text-[#888888] group-hover/item:text-[#0057FF] transition-colors duration-200"
+        <button
+          type="button"
+          {...attributes}
+          {...listeners}
+          className="inline-flex touch-none items-center text-[#888888] group-hover/item:text-[#0057FF] transition-colors duration-200"
           style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
           title="드래그로 순서 변경"
+          aria-label="드래그로 순서 변경"
         >
-          <DragHandleDots size={size === 'mobile' ? 18 : 14} title="드래그로 순서 변경" />
-        </span>
+          <DragHandleDots size={size === 'mobile' ? 18 : 14} />
+        </button>
       )}
-      <button
-        onClick={() => onScroll(item.id)}
-        className="relative group"
+      {/* In admin mode the label is edited on click, so it is not a button. */}
+      <Label
+        {...(isAdmin ? {} : { type: 'button' as const, onClick: () => onScroll(item.id) })}
+        className={`relative group ${size === 'mobile' && !isAdmin ? 'px-8 py-2' : ''}`}
       >
         <EditableText
+          layout={false}
           contentKey={`nav.${item.id}.label`}
           defaultValue={item.label}
           as="span"
           className="transition-colors duration-200 group-hover:text-[#0057FF]"
           style={{
-            fontFamily: 'Inter, Pretendard, sans-serif',
+            fontFamily: "Inter, 'Pretendard Variable', Pretendard, sans-serif",
             fontWeight: 500,
             fontSize: size === 'mobile' ? '16px' : '15px',
             color: activeSection === item.id ? '#0057FF' : '#1A1A1A',
@@ -104,13 +108,12 @@ function NavItemButton({
             }}
           />
         )}
-      </button>
+      </Label>
       {isAdmin && (
         <button
           type="button"
           onClick={(e) => onRemove(item.id, item.label, e)}
-          onPointerDown={(e) => e.stopPropagation()}
-          className="opacity-0 group-hover/item:opacity-100 transition-opacity duration-200 p-1 text-[#CCCCCC] hover:text-[#D00]"
+          className="ed-hover opacity-0 group-hover/item:opacity-100 transition-opacity duration-200 p-1 text-[#CCCCCC] hover:text-[#D00]"
           aria-label={`${item.label} 삭제`}
         >
           <X size={size === 'mobile' ? 14 : 12} />
@@ -121,7 +124,6 @@ function NavItemButton({
 }
 
 export function Navigation({ activeSection = 'work' }: NavigationProps) {
-  const [, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { isAdmin } = useAuth();
   const { items: menuItems, addItem, removeItem, reorderItems } = useNav();
@@ -131,19 +133,25 @@ export function Navigation({ activeSection = 'work' }: NavigationProps) {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
+  // Close the phone menu on Escape or when the screen becomes wide.
   useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 10);
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+    if (!mobileMenuOpen) return;
+    const wide = window.matchMedia('(min-width: 768px)');
+    const close = () => setMobileMenuOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close();
+    };
+    wide.addEventListener('change', close);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      wide.removeEventListener('change', close);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [mobileMenuOpen]);
 
-  const scrollToSection = (sectionId: string) => {
+  const goTo = (sectionId: string) => {
     setMobileMenuOpen(false);
-    const element = document.getElementById(sectionId);
-    if (element) {
-      const offsetTop = element.offsetTop - 80;
-      window.scrollTo({ top: offsetTop, behavior: 'smooth' });
-    }
+    scrollToSection(sectionId);
   };
 
   const handleAdd = async () => {
@@ -187,7 +195,7 @@ export function Navigation({ activeSection = 'work' }: NavigationProps) {
           item={item}
           activeSection={activeSection}
           isAdmin={isAdmin}
-          onScroll={scrollToSection}
+          onScroll={goTo}
           onRemove={handleRemove}
           size="desktop"
         />
@@ -203,7 +211,7 @@ export function Navigation({ activeSection = 'work' }: NavigationProps) {
           item={item}
           activeSection={activeSection}
           isAdmin={isAdmin}
-          onScroll={scrollToSection}
+          onScroll={goTo}
           onRemove={handleRemove}
           size="mobile"
         />
@@ -237,7 +245,7 @@ export function Navigation({ activeSection = 'work' }: NavigationProps) {
                 item={item}
                 activeSection={activeSection}
                 isAdmin={false}
-                onScroll={scrollToSection}
+                onScroll={goTo}
                 onRemove={handleRemove}
                 size="desktop"
               />
@@ -249,7 +257,7 @@ export function Navigation({ activeSection = 'work' }: NavigationProps) {
               onClick={handleAdd}
               className="flex items-center gap-1 px-3 py-1 text-[#999999] border border-dashed border-[#DDDDDD] rounded-full hover:text-[#0057FF] hover:border-[#0057FF] transition-colors duration-200"
               style={{
-                fontFamily: 'Inter, Pretendard, sans-serif',
+                fontFamily: "Inter, 'Pretendard Variable', Pretendard, sans-serif",
                 fontWeight: 400,
                 fontSize: '12px',
                 letterSpacing: '0.03em',
@@ -263,16 +271,19 @@ export function Navigation({ activeSection = 'work' }: NavigationProps) {
         </div>
 
         <button
+          type="button"
           className="md:hidden text-[#1A1A1A] p-2"
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+          aria-label={mobileMenuOpen ? '메뉴 닫기' : '메뉴 열기'}
+          aria-expanded={mobileMenuOpen}
         >
           {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
         </button>
       </div>
 
       {mobileMenuOpen && (
-        <div className="md:hidden absolute top-[80px] left-0 right-0 bg-white/95 backdrop-blur-md border-b border-[#EEEEEE]">
-          <div className="flex flex-col items-center py-6 gap-6">
+        <div className="md:hidden absolute top-[80px] left-0 right-0 max-h-[calc(100dvh-80px)] overflow-y-auto bg-white/95 backdrop-blur-md border-b border-[#EEEEEE]">
+          <div className="flex flex-col items-center py-4 gap-3">
             {isAdmin ? (
               <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
                 {mobileItems}
@@ -284,7 +295,7 @@ export function Navigation({ activeSection = 'work' }: NavigationProps) {
                   item={item}
                   activeSection={activeSection}
                   isAdmin={false}
-                  onScroll={scrollToSection}
+                  onScroll={goTo}
                   onRemove={handleRemove}
                   size="mobile"
                 />
@@ -296,7 +307,7 @@ export function Navigation({ activeSection = 'work' }: NavigationProps) {
                 onClick={handleAdd}
                 className="flex items-center gap-1 px-3 py-1 text-[#999999] border border-dashed border-[#DDDDDD] rounded-full hover:text-[#0057FF] hover:border-[#0057FF] transition-colors duration-200"
                 style={{
-                  fontFamily: 'Inter, Pretendard, sans-serif',
+                  fontFamily: "Inter, 'Pretendard Variable', Pretendard, sans-serif",
                   fontWeight: 400,
                   fontSize: '13px',
                 }}
