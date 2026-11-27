@@ -35,6 +35,14 @@ function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
   });
 }
 
+function isOpaque(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement): boolean {
+  const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] < 255) return false;
+  }
+  return true;
+}
+
 /**
  * Shrinks big images before upload. PNG and WebP are re-encoded as WebP (keeps
  * transparency), everything else as JPEG. If one pass is still over the upload
@@ -70,15 +78,20 @@ async function downscaleIfLarge(file: File): Promise<File> {
       if (!ctx) return file;
       ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
 
-      const wanted = keepsAlpha ? 'image/webp' : 'image/jpeg';
-      const blob = await withTimeout(
-        new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, wanted, quality)),
-        15000,
-        'Image encode'
-      );
+      const encode = (type: string) =>
+        withTimeout(
+          new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality)),
+          15000,
+          'Image encode'
+        );
+      let blob = await encode(keepsAlpha ? 'image/webp' : 'image/jpeg');
+      // Without a WebP encoder (Safari) the result is a large PNG; a picture
+      // with no transparency is much smaller as JPEG.
+      if (keepsAlpha && blob?.type !== 'image/webp' && isOpaque(ctx, canvas)) {
+        blob = await encode('image/jpeg');
+      }
       if (blob && blob.size <= MAX_UPLOAD_BYTES) {
         if (blob.size >= file.size && file.size <= MAX_UPLOAD_BYTES) return file;
-        // Browsers without a WebP encoder silently return PNG.
         const ext = blob.type.split('/')[1] || 'jpg';
         return new File([blob], file.name.replace(/\.\w+$/, '') + '.' + ext, {
           type: blob.type,
